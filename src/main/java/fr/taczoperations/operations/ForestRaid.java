@@ -99,7 +99,7 @@ public final class ForestRaid extends SavedData {
 
     private static ForestRaid get(ServerLevel level,boolean industrial){return get(level,industrial,null);}
     private static ForestRaid get(ServerLevel level,boolean industrial,ExpressZone express) {
-        var raid=level.getDataStorage().computeIfAbsent(FACTORY,express!=null?(express.imported()!=null?"taczoperations_imported_v1_"+express.imported().key:"taczoperations_express_"+express.id):industrial?"taczoperations_raid_industrial":"taczoperations_raid");
+        var raid=level.getDataStorage().computeIfAbsent(FACTORY,express!=null?(express.imported()!=null?"taczoperations_imported_"+(express==ExpressZone.CITY?"v2_":"v1_")+express.imported().key:"taczoperations_express_"+express.id):industrial?"taczoperations_raid_industrial":"taczoperations_raid");
         raid.industrial=industrial;raid.express=express;
         return raid;
     }
@@ -952,7 +952,8 @@ public final class ForestRaid extends SavedData {
             var door=raid.vaults().get(i).door();
             if(door.distToCenterSqr(player.position())<=80*80&&level.hasChunkAt(door))raid.prepareVault(level,i);
         }
-        int budget = 5;
+        boolean mosslorn=raid.express==ExpressZone.CITY;
+        int budget = mosslorn?8:5;
         for (int i = 0; i < raid.locations.size() && budget > 0; i++) {
             if (raid.crates.get(i)) {
                 continue;
@@ -961,7 +962,7 @@ public final class ForestRaid extends SavedData {
             if(mark.kind()>=4&&!raid.vaultOpened.get(mark.kind()-4))continue;
             int origin = raid.origin();
             BlockPos center = new BlockPos(origin + mark.x(), mark.y(), origin + mark.z());
-            if (!near(player, center) || !level.hasChunkAt(center)) {
+            if ((mosslorn?center.distToCenterSqr(player.position())>84*84:!near(player, center)) || !level.hasChunkAt(center)) {
                 continue;
             }
             raid.removeStaleNearMark(level,center);
@@ -978,6 +979,8 @@ public final class ForestRaid extends SavedData {
             }
         }
 
+        // City encounters have their own budget so loot cannot starve enemy spawning.
+        if(mosslorn)budget=5;
         var guards = raid.encounterPoints;
         // Prefer the nearest encounter anchors rather than always the first list entries.
         var ordered = new java.util.ArrayList<Integer>();

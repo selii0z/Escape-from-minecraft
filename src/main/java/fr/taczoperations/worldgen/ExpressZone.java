@@ -12,7 +12,7 @@ public enum ExpressZone {
     BUNKER(1,49152,224,"Le Bunker"),
     WAREHOUSE(2,ImportedRaidMap.ARMYBASE.origin,704,"Base militaire"),
     VILLAGE(3,ImportedRaidMap.CORDON.origin,1792,"Cordon"),
-    CITY(4,ImportedRaidMap.MOSSLORN.origin,1600,"Mosslorn");
+    CITY(4,ImportedRaidMap.MOSSLORN.origin,1216,"Mosslorn");
     public final int id,origin,size;
     public final String title;
     public static final int FLOOR=69, MINUTES=15;

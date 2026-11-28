@@ -18,7 +18,7 @@ import java.util.zip.ZipFile;
 public enum ImportedRaidMap {
     ARMYBASE("armybase",98304,672,704,40),
     CORDON("cordon",131072,1024,1792,40),
-    MOSSLORN("mosslorn",163840,1344,1600,45);
+    MOSSLORN("mosslorn",196608,1216,752,45);
     public final String key;
     public final int origin,width,depth,minutes;
     ImportedRaidMap(String key,int origin,int width,int depth,int minutes){
@@ -99,7 +99,7 @@ public enum ImportedRaidMap {
     public List<ForestRaidAnchors.Mark> loot(long seed){
         var d=get();if(d==null)return List.of();
         var result=new ArrayList<>(d.loot);Collections.shuffle(result,new Random(seed));
-        return List.copyOf(result.subList(0,Math.max(1,(result.size()*85)/100)));
+        return List.copyOf(result.subList(0,Math.max(1,(result.size()*(this==MOSSLORN?100:85))/100)));
     }
     public boolean valid(ForestPlan.Point p){
         if(p.x()<12||p.z()<12||p.x()>=width-12||p.z()>=depth-12)return false;
