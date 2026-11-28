@@ -10,24 +10,25 @@ import java.util.Random;
 /** Independent fixed arenas, outside both classic map footprints. */
 public enum ExpressZone {
     BUNKER(1,49152,224,"Le Bunker"),
-    WAREHOUSE(2,53248,256,"L'Entrepôt"),
-    VILLAGE(3,57344,256,"Village abandonné"),
-    CITY(4,ZombiepolisMap.ORIGIN,ZombiepolisMap.SIZE,"Zombiepolis");
+    WAREHOUSE(2,ImportedRaidMap.ARMYBASE.origin,704,"Base militaire"),
+    VILLAGE(3,ImportedRaidMap.CORDON.origin,1792,"Cordon"),
+    CITY(4,ImportedRaidMap.MOSSLORN.origin,1216,"Mosslorn");
     public final int id,origin,size;
     public final String title;
     public static final int FLOOR=69, MINUTES=15;
     ExpressZone(int id,int origin,int size,String title){this.id=id;this.origin=origin;this.size=size;this.title=title;}
     public static ExpressZone byId(int id){for(var z:values())if(z.id==id)return z;return null;}
     public static ExpressZone at(int x,int z){for(var m:values())if(m.inside(x,z))return m;return null;}
-    public boolean inside(int x,int z){return x>=origin&&z>=origin&&x<origin+size&&z<origin+size;}
-    public int minutes(){return this==CITY?ZombiepolisMap.MINUTES:MINUTES;}
-    public boolean available(){return this!=CITY||ZombiepolisMap.available();}
-    public ForestPlan.Point entry(){return this==CITY?ZombiepolisMap.entry():new ForestPlan.Point(size/2,16);}
-    public ForestPlan.Point exitA(){return this==CITY?ZombiepolisMap.exitA():new ForestPlan.Point(18,size-19);}
-    public ForestPlan.Point exitB(){return this==CITY?ZombiepolisMap.exitB():new ForestPlan.Point(size-19,size-19);}
-    public BlockPos pos(ForestPlan.Point p){return this==CITY?ZombiepolisMap.position(p):new BlockPos(origin+p.x(),FLOOR+1,origin+p.z());}
+    public ImportedRaidMap imported(){return switch(this){case WAREHOUSE->ImportedRaidMap.ARMYBASE;case VILLAGE->ImportedRaidMap.CORDON;case CITY->ImportedRaidMap.MOSSLORN;default->null;};}
+    public boolean inside(int x,int z){return imported()!=null?imported().inside(x,z):x>=origin&&z>=origin&&x<origin+size&&z<origin+size;}
+    public int minutes(){return imported()!=null?imported().minutes:MINUTES;}
+    public boolean available(){return imported()!=null&&imported().available();}
+    public ForestPlan.Point entry(){return imported()!=null?imported().entry():new ForestPlan.Point(size/2,16);}
+    public ForestPlan.Point exitA(){return imported()!=null?imported().exit(0):new ForestPlan.Point(18,size-19);}
+    public ForestPlan.Point exitB(){return imported()!=null?imported().exit(1):new ForestPlan.Point(size-19,size-19);}
+    public BlockPos pos(ForestPlan.Point p){return imported()!=null?imported().position(p):new BlockPos(origin+p.x(),FLOOR+1,origin+p.z());}
     public List<ForestPlan.Point> encounters(){
-        if(this==CITY)return ZombiepolisMap.encounters();
+        if(imported()!=null)return imported().encounters();
         return List.of(new ForestPlan.Point(size/4,55),new ForestPlan.Point(3*size/4,55),new ForestPlan.Point(size/2,size/2),new ForestPlan.Point(size/4,size-62),new ForestPlan.Point(3*size/4,size-62));
     }
     private record Site(int x,int z,int w,int d,int h,int theme){}
@@ -50,7 +51,7 @@ public enum ExpressZone {
         };
     }
     public List<ForestRaidAnchors.Mark> loot(long seed){
-        if(this==CITY)return ZombiepolisMap.loot(seed);
+        if(imported()!=null)return imported().loot(seed);
         var marks=new ArrayList<ForestRaidAnchors.Mark>();
         for(Site site:sites()){
             marks.add(new ForestRaidAnchors.Mark(site.x()+6,FLOOR+1,site.z()+3,site.theme()));
@@ -60,17 +61,17 @@ public enum ExpressZone {
         return List.copyOf(marks.subList(0,Math.min(14,marks.size())));
     }
     public boolean checkpoint(BlockPos p){
-        for(var q:List.of(entry(),exitA(),exitB())){var c=pos(q);if(Math.abs(p.getX()-c.getX())<=4&&Math.abs(p.getZ()-c.getZ())<=4)return true;}
+        for(var q:imported()!=null?imported().checkpoints():List.of(entry(),exitA(),exitB())){var c=pos(q);if(Math.abs(p.getX()-c.getX())<=4&&Math.abs(p.getZ()-c.getZ())<=4)return true;}
         return false;
     }
     public boolean valid(ForestPlan.Point p){
-        if(this==CITY)return ZombiepolisMap.valid(p);
+        if(imported()!=null)return imported().valid(p);
         if(p.x()<12||p.z()<12||p.x()>=size-12||p.z()>=size-12)return false;
         for(var q:List.of(entry(),exitA(),exitB()))if(Math.hypot(p.x()-q.x(),p.z()-q.z())<24)return false;
         return true;
     }
     void generate(ForestChunkGenerator.Painter out){
-        if(this==CITY){ZombiepolisMap.generate(out);return;}
+        if(imported()!=null){imported().generate(out);return;}
         for(int x=Math.max(0,out.minX);x<Math.min(size,out.minX+16);x++)for(int z=Math.max(0,out.minZ);z<Math.min(size,out.minZ+16);z++){
             boolean edge=x<3||z<3||x>=size-3||z>=size-3;
             out.put(x,FLOOR-5,z,Blocks.BEDROCK);
