@@ -310,6 +310,7 @@ public final class ForestExpedition {
         })).orElseThrow();
     }
     private static BlockPos deployment(ServerLevel level,ServerPlayer player,ServerPlayer partner,boolean industrial,ExpressZone express){
+        if(express==ExpressZone.CITY)return express.pos(express.imported().entry(level.getRandom().nextInt(2)));
         if(express!=null)return express.pos(express.entry());
         if(industrial)return industrialPosition(IndustrialZone.ENTRY);
         var point=oppositeForestEntry();
@@ -370,6 +371,10 @@ public final class ForestExpedition {
         point.putInt("weather", weather);
         point.putBoolean("industrial", industrial);
         point.putInt("express",express==null?0:express.id);
+        if(express==ExpressZone.CITY){
+            var a=express.pos(express.imported().entry(0));var b=express.pos(express.imported().entry(1));
+            point.putInt("citySpawn",destination.distSqr(a)<=destination.distSqr(b)?0:1);
+        }
         player.getPersistentData().put(RETURN_POINT, point);
         player.closeContainer();
         snapshotInventory(player);
@@ -384,7 +389,7 @@ public final class ForestExpedition {
             return false;
         }
         atmosphere(player, point);
-        player.sendSystemMessage(Component.literal(express!=null?express.title+" · "+express.minutes()+" minutes, deux sorties libres.":industrial ? "Zone industrielle · sortie principale gratuite et sorties secondaires selon la session."
+        player.sendSystemMessage(Component.literal(express==ExpressZone.CITY?"Mosslorn · 45 minutes, deux sorties gratuites et une payante.":express!=null?express.title+" · "+express.minutes()+" minutes, deux sorties libres.":industrial ? "Zone industrielle · sortie principale gratuite et sorties secondaires selon la session."
             : "Forêt Noire · checkpoint d’extraction principal. Relais secondaire selon la session."));
         if(industrial){
             BlockPos key=industrialPosition(IndustrialZone.KEY_EXIT),paid=industrialPosition(IndustrialZone.PAID_EXIT);
@@ -414,6 +419,58 @@ public final class ForestExpedition {
             visible,industrial,exitDistance(p,primary),second,exitDistance(p,secondPos),third,
             exitDistance(p,thirdPos),industrial?IndustrialZone.PAID_EXIT_COST:0));
     }
+    private static final int CITY_EXIT_PRICE=5000;
+    private static final String[] CITY_EXIT_NAMES={"Nord-ouest","Sud-ouest","Nord-est","Sud-est"};
+    private static BlockPos cityExit(int index){return ExpressZone.CITY.pos(ExpressZone.CITY.imported().exit(index));}
+    private static int cityPaid(int side){
+        var entry=ExpressZone.CITY.pos(ExpressZone.CITY.imported().entry(side));
+        int a=side*2,b=a+1;
+        return entry.distSqr(cityExit(a))<=entry.distSqr(cityExit(b))?a:b;
+    }
+    private static void tickCity(ServerPlayer p,CompoundTag point){
+        int side=Math.clamp(point.getInt("citySpawn"),0,1),paid=cityPaid(side);
+        int closed=side*2+(paid%2==0?1:0),free=(1-side)*2;
+        var a=cityExit(free);var b=cityExit(free+1);var c=cityExit(paid);var d=cityExit(closed);
+        boolean affordable=SupplyContract.balance(p)>=CITY_EXIT_PRICE;
+        var feet=p.blockPosition();
+        if(p.tickCount%20==0)net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p,
+            new RaidExitPayload(SupplyContract.showExtraction(p),false,exitDistance(p,a),RaidExitPayload.OPEN,exitDistance(p,b),
+                affordable?RaidExitPayload.OPEN:RaidExitPayload.CREDITS,exitDistance(p,c),CITY_EXIT_PRICE,side,paid,exitDistance(p,d)));
+        if(!p.isSpectator()&&p.onGround()){
+            boolean pay=inExtraction(feet,c);
+            if(inExtraction(feet,d)){
+                cancelExtraction(p,true);
+                if(p.tickCount%20==0)p.displayClientMessage(Component.literal("Extraction fermée pour ce départ."),true);
+                return;
+            }
+            if(pay&&!affordable){
+                cancelExtraction(p,true);
+                if(p.tickCount%20==0)p.displayClientMessage(Component.literal("Extraction payante · 5 000 crédits requis."),true);
+                return;
+            }
+            BlockPos target=pay?c:inExtraction(feet,a)?a:inExtraction(feet,b)?b:null;
+            if(target!=null){
+                if(!extractionReady(p,target))return;
+                if(!ForestRaid.canContinue(p)){returnToOrigin(p,false);return;}
+                if(returnToOrigin(p,true)){
+                    if(pay){
+                        SupplyContract.account(p).putInt("credits",Math.max(0,SupplyContract.balance(p)-CITY_EXIT_PRICE));
+                        p.sendSystemMessage(Component.literal("Extraction payante · -5 000 crédits."));
+                    }
+                    SupplyContract.extracted(p,false);
+                }else cancelExtraction(p,true);
+                return;
+            }
+        }
+        cancelExtraction(p,true);
+        if(p.tickCount%20==0&&SupplyContract.showExtraction(p)){
+            int index=feet.distSqr(a)<=feet.distSqr(b)?free:free+1;
+            if(affordable&&feet.distSqr(c)<feet.distSqr(cityExit(index)))index=paid;
+            var target=cityExit(index);
+            p.displayClientMessage(Component.literal("Extraction "+CITY_EXIT_NAMES[index]+(index==paid?" (5 000 cr.)":"")+" · X "+target.getX()+" Y "+target.getY()+" Z "+target.getZ()+" · "+exitDistance(p,target)+" m"),true);
+        }
+    }
+
     public static void tick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()
             || !player.level().dimension().equals(FOREST)) {
@@ -435,6 +492,7 @@ public final class ForestExpedition {
             return;
         }
         ForestRaid.populateNear(player);
+        if(express==ExpressZone.CITY){tickCity(player,point);return;}
         BlockPos primary = express!=null?express.pos(express.exitA()):industrial ? industrialPosition(IndustrialZone.EXIT) : ForestLandmarks.position(ForestPlan.EXTRACTION);
         BlockPos secondary = express!=null?express.pos(express.exitB()):industrial ? primary : ForestLandmarks.position(ForestPlan.CONDITIONAL_EXIT);
         boolean relayAvailable=express!=null||!industrial&&ForestRaid.secondaryOpen(player,0);

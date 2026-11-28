@@ -452,7 +452,7 @@ public final class OperationsScreen extends AbstractContainerScreen<OperationsMe
         text(g, upper(area.title), 685, 102, area.title.length() > 19 ? 1.00F : 1.25F, WHITE, true);
         String[] lines = selectedArea == 0
             ? new String[]{"Zone forestière dense, scierie", "abandonnée et camp militaire.", "Deux voies d’extraction."}
-            : open?new String[]{area.environment,selectedArea==1?"Raid classique · 45 minutes":"Raid classique · 40 minutes","Deux extractions gratuites."}:new String[]{area.environment, "Zone de déploiement à venir."};
+            : open?new String[]{area.environment,selectedArea==1?"Raid classique · 45 minutes":"Raid classique · 40 minutes",selectedArea==1?"4 sorties · 2 gratuites, 1 payante":"Deux extractions gratuites."}:new String[]{area.environment, "Zone de déploiement à venir."};
         for (int i = 0; i < lines.length; i++) text(g, lines[i], 673, 124 + i * 11, .94F, SOFT, false);
 
         panel(g, 575, 173, 249, 63, DARK);

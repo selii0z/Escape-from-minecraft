@@ -51,6 +51,14 @@ public final class RaidExitHud {
         g.fill(x,y,x+width,y+17,RaidHudSettings.bg(RaidHudSettings.Panel.EXITS,0xca171d18));
         g.drawString(mc.font,"EXTRACTIONS",x+7,y+5,0xffd3dbcc,false);
         y+=19;
+        if(state.citySpawn()>=0){
+            String[] names={"Nord-ouest","Sud-ouest","Nord-est","Sud-est"};
+            int free=(1-state.citySpawn())*2,paid=state.paidIndex(),closed=state.citySpawn()*2+(paid%2==0?1:0);
+            row(g,mc,x,y,width,names[free],RaidExitPayload.OPEN,state.primaryDistance());y+=25;
+            row(g,mc,x,y,width,names[free+1],state.secondState(),state.secondDistance());y+=25;
+            row(g,mc,x,y,width,names[paid]+" · 5 000 cr.",state.thirdState(),state.thirdDistance());y+=25;
+            row(g,mc,x,y,width,names[closed],RaidExitPayload.CLOSED,state.fourthDistance());return;
+        }
         var express=fr.taczoperations.worldgen.ExpressZone.at(mc.player.getBlockX(),mc.player.getBlockZ());
         row(g,mc,x,y,width,express!=null?"Sortie A":"Principale",RaidExitPayload.OPEN,state.primaryDistance());y+=25;
         row(g,mc,x,y,width,express!=null?"Sortie B":state.industrial()?"Clé industrielle":"Relais",state.secondState(),state.secondDistance());y+=25;

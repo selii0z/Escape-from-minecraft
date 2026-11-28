@@ -61,7 +61,7 @@ public enum ExpressZone {
         return List.copyOf(marks.subList(0,Math.min(14,marks.size())));
     }
     public boolean checkpoint(BlockPos p){
-        for(var q:List.of(entry(),exitA(),exitB())){var c=pos(q);if(Math.abs(p.getX()-c.getX())<=4&&Math.abs(p.getZ()-c.getZ())<=4)return true;}
+        for(var q:imported()!=null?imported().checkpoints():List.of(entry(),exitA(),exitB())){var c=pos(q);if(Math.abs(p.getX()-c.getX())<=4&&Math.abs(p.getZ()-c.getZ())<=4)return true;}
         return false;
     }
     public boolean valid(ForestPlan.Point p){

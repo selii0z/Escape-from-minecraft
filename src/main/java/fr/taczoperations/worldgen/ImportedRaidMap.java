@@ -18,7 +18,7 @@ import java.util.zip.ZipFile;
 public enum ImportedRaidMap {
     ARMYBASE("armybase",98304,672,704,40),
     CORDON("cordon",131072,1024,1792,40),
-    MOSSLORN("mosslorn",196608,1216,752,45);
+    MOSSLORN("mosslorn",229376,1216,752,45);
     public final String key;
     public final int origin,width,depth,minutes;
     ImportedRaidMap(String key,int origin,int width,int depth,int minutes){
@@ -27,7 +27,7 @@ public enum ImportedRaidMap {
     private record Anchor(int x,int y,int z){
         ForestPlan.Point point(){return new ForestPlan.Point(x,z);}
     }
-    private record Data(ZipFile zip,BlockState[] palette,Anchor entry,List<Anchor> exits,
+    private record Data(ZipFile zip,BlockState[] palette,List<Anchor> entries,List<Anchor> exits,
                         List<Anchor> guards,List<ForestRaidAnchors.Mark> loot){}
     private volatile Data data;
     private volatile boolean failed;
@@ -53,18 +53,21 @@ public enum ImportedRaidMap {
                     ||json.get("origin").getAsInt()!=origin||json.get("width").getAsInt()!=width
                     ||json.get("depth").getAsInt()!=depth||json.get("palette_count").getAsInt()!=palette.length)
                     throw new IOException("Incorrect map version or dimensions");
-                var entry=anchor(json.getAsJsonArray("entry"));
+                var entries=new ArrayList<Anchor>();
+                if(this==MOSSLORN){for(var a:json.getAsJsonArray("entries"))entries.add(anchor(a.getAsJsonArray()));}
+                else entries.add(anchor(json.getAsJsonArray("entry")));
                 var exits=new ArrayList<Anchor>();for(var a:json.getAsJsonArray("exits"))exits.add(anchor(a.getAsJsonArray()));
                 var guards=new ArrayList<Anchor>();for(var a:json.getAsJsonArray("guards"))guards.add(anchor(a.getAsJsonArray()));
                 var loot=new ArrayList<ForestRaidAnchors.Mark>();for(var a:json.getAsJsonArray("loot")){
                     var v=a.getAsJsonArray();var p=anchor(v);
                     if(contains(p))loot.add(new ForestRaidAnchors.Mark(p.x,p.y,p.z,Math.clamp(v.get(3).getAsInt(),0,3)));
                 }
-                if(exits.size()!=2||!contains(entry)||exits.stream().anyMatch(a->!contains(a))||guards.size()<5||loot.size()<10)
+                if(exits.size()!=(this==MOSSLORN?4:2)||entries.size()!=(this==MOSSLORN?2:1)||entries.stream().anyMatch(a->!contains(a))||exits.stream().anyMatch(a->!contains(a))||guards.size()<5||loot.size()<10)
                     throw new IOException("Missing safe map anchors");
-                for(var a:List.of(entry,exits.get(0),exits.get(1)))
+                var checkpoints=new ArrayList<>(entries);checkpoints.addAll(exits);
+                for(var a:checkpoints)
                     if(zip.getEntry(chunkName(a.x,a.z))==null)throw new IOException("Missing checkpoint chunk");
-                data=new Data(zip,palette,entry,List.copyOf(exits),guards.stream().filter(this::contains).toList(),List.copyOf(loot));
+                data=new Data(zip,palette,List.copyOf(entries),List.copyOf(exits),guards.stream().filter(this::contains).toList(),List.copyOf(loot));
                 com.mojang.logging.LogUtils.getLogger().info("Imported raid {} ready: {} loot anchors, {} guard anchors",key,loot.size(),guards.size());
             }catch(Exception e){
                 failed=true;
@@ -93,7 +96,9 @@ public enum ImportedRaidMap {
     }
     public boolean available(){return get()!=null;}
     public boolean inside(int x,int z){return x>=origin&&z>=origin&&x<origin+width&&z<origin+depth;}
-    public ForestPlan.Point entry(){var d=get();return d==null?new ForestPlan.Point(8,8):d.entry.point();}
+    public ForestPlan.Point entry(){return entry(0);}
+    public ForestPlan.Point entry(int index){var d=get();return d==null?new ForestPlan.Point(8,8):d.entries.get(index).point();}
+    public List<ForestPlan.Point> checkpoints(){var d=get();if(d==null)return List.of();var a=new ArrayList<>(d.entries);a.addAll(d.exits);return a.stream().map(Anchor::point).toList();}
     public ForestPlan.Point exit(int i){var d=get();return d==null?new ForestPlan.Point(width-8,depth-8):d.exits.get(i).point();}
     public List<ForestPlan.Point> encounters(){var d=get();return d==null?List.of():d.guards.stream().map(Anchor::point).toList();}
     public List<ForestRaidAnchors.Mark> loot(long seed){
@@ -104,15 +109,16 @@ public enum ImportedRaidMap {
     public boolean valid(ForestPlan.Point p){
         if(p.x()<12||p.z()<12||p.x()>=width-12||p.z()>=depth-12)return false;
         var d=get();if(d==null)return false;
-        for(var a:List.of(d.entry,d.exits.get(0),d.exits.get(1)))
-            if(Math.hypot(p.x()-a.x,p.z()-a.z)<35)return false;
+        for(var a:checkpoints())
+            if(Math.hypot(p.x()-a.x(),p.z()-a.z())<35)return false;
         return true;
     }
     public BlockPos position(ForestPlan.Point p){
         var d=get();int y=64;
         if(d!=null){
             Anchor closest=null;long best=Long.MAX_VALUE;
-            for(var a:List.of(d.entry,d.exits.get(0),d.exits.get(1)))
+            var checkpoints=new ArrayList<>(d.entries);checkpoints.addAll(d.exits);
+            for(var a:checkpoints)
                 if(a.point().equals(p))return new BlockPos(origin+a.x,a.y,origin+a.z);
             for(var a:d.guards){
                 long dx=p.x()-a.x,dz=p.z()-a.z,dist=dx*dx+dz*dz;

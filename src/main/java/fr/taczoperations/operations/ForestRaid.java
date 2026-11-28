@@ -99,7 +99,7 @@ public final class ForestRaid extends SavedData {
 
     private static ForestRaid get(ServerLevel level,boolean industrial){return get(level,industrial,null);}
     private static ForestRaid get(ServerLevel level,boolean industrial,ExpressZone express) {
-        var raid=level.getDataStorage().computeIfAbsent(FACTORY,express!=null?(express.imported()!=null?"taczoperations_imported_"+(express==ExpressZone.CITY?"v2_":"v1_")+express.imported().key:"taczoperations_express_"+express.id):industrial?"taczoperations_raid_industrial":"taczoperations_raid");
+        var raid=level.getDataStorage().computeIfAbsent(FACTORY,express!=null?(express.imported()!=null?"taczoperations_imported_"+(express==ExpressZone.CITY?"v3_":"v1_")+express.imported().key:"taczoperations_express_"+express.id):industrial?"taczoperations_raid_industrial":"taczoperations_raid");
         raid.industrial=industrial;raid.express=express;
         return raid;
     }
@@ -234,7 +234,7 @@ public final class ForestRaid extends SavedData {
         return raid!=null&&raid.owns(player)&&raid.exitOpen(index);
     }
     private void announceExits(ServerPlayer p){
-        String exits=express!=null?express.title+" · deux sorties gratuites, "+express.minutes()+" minutes.":industrial?"Sortie principale ouverte · clé : "+(exitOpen(1)?"disponible":"fermée")+" · payante : "+(exitOpen(2)?"disponible":"fermée")
+        String exits=express==ExpressZone.CITY?"Mosslorn · deux sorties gratuites opposées, une payante (5 000 crédits), une fermée.":express!=null?express.title+" · deux sorties gratuites, "+express.minutes()+" minutes.":industrial?"Sortie principale ouverte · clé : "+(exitOpen(1)?"disponible":"fermée")+" · payante : "+(exitOpen(2)?"disponible":"fermée")
             :"Sortie principale ouverte · relais : "+(exitOpen(0)?"activable":"indisponible pour ce raid");
         p.sendSystemMessage(Component.literal(exits));
         if(endsAt>0)announceRemaining(p);
