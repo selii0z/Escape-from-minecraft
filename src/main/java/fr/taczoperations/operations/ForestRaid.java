@@ -99,7 +99,7 @@ public final class ForestRaid extends SavedData {
 
     private static ForestRaid get(ServerLevel level,boolean industrial){return get(level,industrial,null);}
     private static ForestRaid get(ServerLevel level,boolean industrial,ExpressZone express) {
-        var raid=level.getDataStorage().computeIfAbsent(FACTORY,express!=null?"taczoperations_express_"+express.id:industrial?"taczoperations_raid_industrial":"taczoperations_raid");
+        var raid=level.getDataStorage().computeIfAbsent(FACTORY,express!=null?(express.imported()!=null?"taczoperations_imported_v1_"+express.imported().key:"taczoperations_express_"+express.id):industrial?"taczoperations_raid_industrial":"taczoperations_raid");
         raid.industrial=industrial;raid.express=express;
         return raid;
     }
@@ -1035,7 +1035,7 @@ public final class ForestRaid extends SavedData {
             BlockPos center=raid.position(point);
             if(center.distToCenterSqr(player.position())>160.0*160.0||!level.hasChunkAt(center))continue;
             int squad=guards.size()+Math.max(0,anchorIndex);
-            for(int member=0;member<=(raid.express!=null&&raid.express!=ExpressZone.CITY?0:BossRoster.escorts(boss))&&bossBudget>0;member++){
+            for(int member=0;member<=(raid.express!=null&&raid.express.imported()==null?0:BossRoster.escorts(boss))&&bossBudget>0;member++){
                 int slot=guards.size()*3+i*12+member;
                 if(raid.enemies.get(slot))continue;
                 var role=member==0?boss:BossRoster.escort(boss,member-1);

@@ -201,6 +201,7 @@ public final class ForestExpedition {
     static String departureProblem(ServerPlayer player,BlockPos board,boolean duo,boolean industrial){return departureProblem(player,board,duo,industrial,null);}
     private static boolean insideMap(int x,int z,boolean industrial,ExpressZone express){return express!=null?express.inside(x,z):industrial?IndustrialZone.inside(x,z):ForestPlan.inside(x,z);}
     static String departureProblem(ServerPlayer player,BlockPos board,boolean duo,boolean industrial,ExpressZone express){
+        if(industrial||express==ExpressZone.BUNKER)return "Cette ancienne carte est retirée de BLACKZXNE.";
         if(ScavRun.active(player))return "Récupération du matériel PMC en cours.";
         if(express!=null&&!express.available())return "Les ressources de cette carte sont absentes du serveur.";
         ServerLevel forest=player.server.getLevel(FOREST);
@@ -349,6 +350,15 @@ public final class ForestExpedition {
     }
 
     private static boolean enter(ServerPlayer player, ServerLevel forest, BlockPos destination, boolean night, int weather, boolean industrial,ExpressZone express) {
+        if(express!=null&&express.imported()!=null){
+            forest.getChunk(destination);
+            if(!standingRoom(player,forest,Vec3.atBottomCenterOf(destination))){
+                BlockPos safe=null;
+                for(var p:BlockPos.withinManhattan(destination,3,2,3))if(standingRoom(player,forest,Vec3.atBottomCenterOf(p))){safe=p.immutable();break;}
+                if(safe==null)return false;
+                destination=safe;
+            }
+        }
         CompoundTag point = new CompoundTag();
         point.putString("dimension", player.level().dimension().location().toString());
         point.putDouble("x", player.getX());
@@ -419,7 +429,7 @@ public final class ForestExpedition {
         boolean industrial = point.getBoolean("industrial");
         ExpressZone express=ExpressZone.byId(point.getInt("express"));
         boolean inside=insideMap(player.getBlockX(),player.getBlockZ(),industrial,express);
-        if (!inside || player.getY() < 1
+        if (!inside || player.getY() < (express!=null&&express.imported()!=null?player.level().getMinBuildHeight():1)
             || player.getY() >= player.level().getMaxBuildHeight()) {
             returnToOrigin(player);
             return;

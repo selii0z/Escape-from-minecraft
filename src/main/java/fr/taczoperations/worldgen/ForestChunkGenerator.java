@@ -398,7 +398,12 @@ public final class ForestChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
-        if (ExpressZone.at(x,z)==ExpressZone.CITY)return ZombiepolisMap.height(x-ZombiepolisMap.ORIGIN,z-ZombiepolisMap.ORIGIN);
+        var imported=ExpressZone.at(x,z);
+        if(imported!=null&&imported.imported()!=null){
+            var col=imported.imported().column(x-imported.origin,z-imported.origin,level.getMinBuildHeight(),level.getHeight());
+            for(int i=col.length-1;i>=0;i--)if(!col[i].isAir())return level.getMinBuildHeight()+i+1;
+            return level.getMinBuildHeight();
+        }
         if (ExpressZone.at(x,z)!=null)return ExpressZone.FLOOR+1;
         if (IndustrialZone.inside(x, z)) return IndustrialZone.FLOOR + 1;
         if (!ForestPlan.inside(x, z)) {
@@ -409,6 +414,8 @@ public final class ForestChunkGenerator extends ChunkGenerator {
 
     @Override
     public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
+        var imported=ExpressZone.at(x,z);
+        if(imported!=null&&imported.imported()!=null)return new NoiseColumn(level.getMinBuildHeight(),imported.imported().column(x-imported.origin,z-imported.origin,level.getMinBuildHeight(),level.getHeight()));
         BlockState[] column = new BlockState[level.getHeight()];
         Arrays.fill(column, Blocks.AIR.defaultBlockState());
         if (ForestPlan.inside(x, z) || IndustrialZone.inside(x, z) || ExpressZone.at(x,z)!=null) {

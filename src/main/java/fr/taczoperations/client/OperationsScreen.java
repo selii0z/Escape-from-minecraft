@@ -49,11 +49,9 @@ public final class OperationsScreen extends AbstractContainerScreen<OperationsMe
 
     private static final Area[] AREAS = {
         new Area("Forêt Noire", "forest", 2, "Forêt, collines et installations"),
-        new Area("Zone industrielle", "industrial", 3, "Usines et entrepôts"),
-        new Area("Village express", "village", 3, "Maisons et ruelles"),
-        new Area("Entrepôt express", "warehouse", 3, "Hangars et stockage"),
-        new Area("Zombiepolis", "quarantine", 4, "Ville et îles"),
-        new Area("Bunker express", "underground", 4, "Galeries et salles techniques")
+        new Area("Mosslorn", "quarantine", 4, "Ville abandonnée"),
+        new Area("Base militaire", "military", 4, "Hangars et installations"),
+        new Area("Cordon", "village", 3, "Village et routes rurales")
     };
 
     private record Section(int tab, String title, String subtitle) {}
@@ -286,7 +284,7 @@ public final class OperationsScreen extends AbstractContainerScreen<OperationsMe
             }
         },()->duo);
         simple(580,407,117,25,"Jouer Scav",()->{
-            int area=selectedArea<2?selectedArea:(selectedArea==4?4:selectedArea==5?1:selectedArea==3?2:3)+1;
+            int area=selectedArea==0?0:selectedArea==1?5:selectedArea==2?3:4;
             send(OperationsMenu.SCAV_FIRST+area*2+(night?1:0));
         },()->false,()->true);
         simple(703,407,117,25,"Butin Scav",()->send(OperationsMenu.SCAV_COLLECT),()->false,()->true);
@@ -295,11 +293,9 @@ public final class OperationsScreen extends AbstractContainerScreen<OperationsMe
                 send(OperationsMenu.GROUP);
                 return;
             }
-            if(selectedArea>=2){
-                int map=selectedArea==4?4:selectedArea==5?1:selectedArea==3?2:3;
+            if(selectedArea>0){
+                int map=selectedArea==1?4:selectedArea==2?2:3;
                 send(OperationsMenu.EXPRESS_FIRST+(map-1)*4+(night?1:0)+(duo?2:0));
-            }else if (selectedArea == 1) {
-                send(OperationsMenu.INDUSTRIAL_FIRST + (night ? 1 : 0) + (duo ? 2 : 0));
             } else {
                 send(duo ? (night ? OperationsMenu.DEPART_DUO_NIGHT : OperationsMenu.DEPART_DUO)
                     : (night ? OperationsMenu.DEPART_NIGHT : OperationsMenu.DEPART));
@@ -456,13 +452,12 @@ public final class OperationsScreen extends AbstractContainerScreen<OperationsMe
         text(g, upper(area.title), 685, 102, area.title.length() > 19 ? 1.00F : 1.25F, WHITE, true);
         String[] lines = selectedArea == 0
             ? new String[]{"Zone forestière dense, scierie", "abandonnée et camp militaire.", "Deux voies d’extraction."}
-            : selectedArea == 1 ? new String[]{"Complexe de fret et ateliers", "Trois voies d’extraction.", "Checkpoint, clé ou crédits."}
-            : open?new String[]{area.environment,selectedArea==4?"Raid classique · 45 minutes":"Raid express · 15 minutes","Deux extractions gratuites."}:new String[]{area.environment, "Zone de déploiement à venir."};
+            : open?new String[]{area.environment,selectedArea==1?"Raid classique · 45 minutes":"Raid classique · 40 minutes","Deux extractions gratuites."}:new String[]{area.environment, "Zone de déploiement à venir."};
         for (int i = 0; i < lines.length; i++) text(g, lines[i], 673, 124 + i * 11, .94F, SOFT, false);
 
         panel(g, 575, 173, 249, 63, DARK);
         detail(g, 179, "✦", "Difficulté", stars(area.difficulty));
-        detail(g, 193, "◷", "Durée", open ? selectedArea==0||selectedArea==4?"45 minutes":selectedArea==1?"30 minutes":"15 minutes" : "À venir");
+        detail(g, 193, "◷", "Durée", open ? selectedArea<=1?"45 minutes":"40 minutes" : "À venir");
         detail(g, 207, "♠", "Environnement", area.environment);
         detail(g, 221, "⊕", "Menace", open ? "Gardes armés" : "À venir");
 
@@ -508,7 +503,7 @@ public final class OperationsScreen extends AbstractContainerScreen<OperationsMe
         text(g, upper(area.title), x + 35, y + 58, 1.16F, WHITE, true);
         text(g, "Difficulté", x + 35, y + 73, .84F, SOFT, false);
         text(g, stars(area.difficulty), x + 76, y + 72, .82F, GOLD, false);
-        text(g, index<=1||index==4?"Classique":"15 min", x + 145, y + 73, .78F, WHITE, true);
+        text(g, index<=1?"45 min":"40 min", x + 145, y + 73, .78F, WHITE, true);
         frame(g, x, y, 190, 87, selected, hovered);
     }
 
